@@ -19,7 +19,7 @@ from rlmagent.model.external.cli import own_group
 MAX_READ = 2_000_000
 MAX_OUTPUT = 50 * 1024
 MAX_LIST = 2_000
-MAX_MATCHES = 500
+MAX_MATCHES = 100_000
 MAX_MATCH_TEXT = 300
 MAX_INSTRUCTION = 64 * 1024
 MAX_INSTRUCTIONS = 200
@@ -35,6 +35,13 @@ def _load(path: Path) -> str:
 def _save(path: Path, text: str) -> None:
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(text)
+
+
+class Matches(list):
+    """search_files' result. Only ever matches, so len() is the number found;
+    ``truncated`` says an explicit ``limit`` stopped it early."""
+
+    truncated = False
 
 
 class Workspace:
@@ -78,14 +85,19 @@ class Workspace:
             raise ValueError(f"{path} is a binary file, not UTF-8 text") from None
 
     async def search_files(self, pattern: str, path: str = ".", glob: str | None = None,
-                           ignore_case: bool = False, limit: int = MAX_MATCHES) -> list[dict]:
-        """Lines matching a regular expression: [{"path", "line", "text"}], capped at limit."""
+                           ignore_case: bool = False, limit: int | None = None) -> list[dict]:
+        """Every line matching a regular expression: [{"path", "line", "text"}].
+
+        len() of the result is the number of matching lines. With ``limit`` it stops
+        after that many and sets ``.truncated``. More than MAX_MATCHES without a
+        limit is an error rather than a silently short list."""
         flags = re.IGNORECASE if ignore_case else 0
         regex = re.compile(pattern, flags)
         base = self._path(path)
-        limit = max(1, min(int(limit), MAX_MATCHES))
+        capped = limit is not None
+        limit = max(1, min(int(limit), MAX_MATCHES)) if capped else MAX_MATCHES
         files = [base] if base.is_file() else self._walk(base, glob)
-        found: list[dict] = []
+        found = Matches()
         for file in files:
             try:
                 if file.stat().st_size > MAX_READ:
@@ -100,7 +112,11 @@ class Workspace:
                                 "text": text[:MAX_MATCH_TEXT],
                             })
                             if len(found) >= limit:
-                                found.append({"note": f"stopped at {limit} matches; narrow the search"})
+                                if not capped:
+                                    raise ValueError(
+                                        f"search_files found more than {MAX_MATCHES:,} matching "
+                                        "lines; narrow the pattern or the path, or pass limit=")
+                                found.truncated = True
                                 return found
             except (UnicodeDecodeError, OSError):
                 continue

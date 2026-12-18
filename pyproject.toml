@@ -1,6 +1,6 @@
 [project]
 name = "rlmness-cli"
-version = "0.2.4"
+version = "0.2.5"
 readme = "README.md"
 description = "A terminal coding agent with a persistent Python kernel and recursive sub-agents."
 requires-python = ">=3.12"
@@ -42,7 +42,7 @@ Repository = "https://github.com/kartikg-gk/rlmagent"
 Issues = "https://github.com/kartikg-gk/rlmagent/issues"
 
 [project.scripts]
-rlm-agent = "rlmagent.cli.main:main"
+rlm-agent = "rlmagent.cli.entry:main"
 
 [dependency-groups]
 # Development tools; installed by `uv sync`, never part of the published package.
