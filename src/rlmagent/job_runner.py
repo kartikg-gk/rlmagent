@@ -88,6 +88,14 @@ def main():
                 state["stopped"] = stop.exists() or owner_gone
                 state["interrupted"] = owner_gone
                 state["timed_out"] = expired
+                if proc.stdin is not None:
+                    # An isolated shell's supervisor stops its whole tree when stdin
+                    # closes. Killing wsl.exe from outside does not reach the Linux side.
+                    try:
+                        proc.stdin.close()
+                        proc.wait(timeout=5)
+                    except (OSError, subprocess.TimeoutExpired):
+                        pass
                 if os.name == "nt":
                     subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
