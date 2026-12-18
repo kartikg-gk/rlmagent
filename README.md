@@ -176,6 +176,10 @@ are retained for compatibility; their release qualification is deferred:
 
 ## Execution
 
+The execution model follows the Recursive Language Models paper (Zhang, Kraska and
+Khattab, 2025): the model works in a persistent REPL, keeps large inputs in variables
+instead of its context, and calls sub-agents from code.
+
 `--engine rlmness` is the default. Recursive agents execute through the backend;
 the frontend does not run another recursive model loop around each backend step.
 `--engine session` selects the previous engine for compatibility.
