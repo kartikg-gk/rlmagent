@@ -7,9 +7,9 @@ delegation, and shared budget.
 
 ## Install
 
-You need Python 3.12 or newer. The default sandbox, where the agent's code runs,
-also needs Node.js 18 or newer. Without Node, the app still installs and starts,
-and it tells you what to do.
+You need Python 3.12 or newer. By default the agent's code runs on this machine.
+The optional WebAssembly sandbox also needs Node.js 18 or newer; without Node the
+app installs and runs, and the sandbox stays off.
 
 One line, on macOS, Linux, WSL or Git Bash on Windows:
 
@@ -38,7 +38,7 @@ Or install with pip:
 
 ```sh
 pip install rlmness-cli
-rlmness --setup        # sandbox; needs Node
+rlmness --setup        # only for the optional sandbox; needs Node
 ```
 
 Open a new terminal afterwards so `rlm-agent` is on your PATH.
@@ -51,7 +51,7 @@ Open a new terminal afterwards so `rlm-agent` is on your PATH.
    rlm-agent status
    ```
 
-   `ok sandbox` means Node and the sandbox are ready. If Node was missing at
+   `ok sandbox` means Node and the optional sandbox are ready. If Node was missing at
    install time, install it from https://nodejs.org, then run
    `rlm-agent doctor --fix`.
 
@@ -75,10 +75,11 @@ Open a new terminal afterwards so `rlm-agent` is on your PATH.
    rlm-agent -p "Summarize this project"
    ```
 
-If Node is present but the sandbox was never set up, the first start sets it up
-(one time, needs npm). If Node is missing, the chat shows a note saying what to do.
-The app never switches to running code on your machine by itself;
-`rlm-agent --kernel local` does that when you choose it.
+The agent's code and commands run on this machine unless you turn the sandbox on:
+`rlm-agent config sandbox on|off` saves the choice, `/sandbox` switches it in the
+chat, and `--sandbox` / `--no-sandbox` apply to one run. With the sandbox on, the
+first start sets it up if Node is present (one time, needs npm); if Node is missing,
+the chat says what to do.
 
 Keep up to date with `rlm-agent update` (or `/update` in the chat).
 `rlm-agent update --rollback` returns to the previous version.
@@ -179,8 +180,9 @@ are retained for compatibility; their release qualification is deferred:
 the frontend does not run another recursive model loop around each backend step.
 `--engine session` selects the previous engine for compatibility.
 
-`--kernel wasm` uses separate Pyodide interpreters in a shared Node host.
-`--kernel local` uses host Python with the backend engine; it has machine access.
+`--kernel local` (the default) uses host Python with the backend engine; it has
+machine access. `--kernel wasm` (same as `--sandbox`) uses separate Pyodide
+interpreters. The default comes from `rlm-agent config sandbox`, or `RLM_AGENT_KERNEL`.
 The compatibility engine uses its previous IPython kernel for local execution.
 `fetch_url` refuses local and private addresses, including through redirects, unless
 `--allow-private-fetch` is passed. Sandbox code using httpx directly and approved
@@ -205,8 +207,10 @@ run with the user's permissions; the workspace path restriction is not an OS she
 sandbox. Command cancellation and timeout handling terminate the process tree.
 
 Use `/auto` in line mode or Shift+Tab in the terminal UI to toggle automatic
-approval for the session. `--auto-approve` enables it at launch. Headless runs deny
-mutations by default. Approval checks bind commands and edit payloads to their content.
+approval for the session. `--auto-approve` enables it at launch. One-shot `-p` runs
+write files and run commands without asking; add `--read-only` to refuse them.
+Supervised workers still ask. Approval checks bind commands and edit payloads to
+their content.
 
 ## State and playbooks
 
@@ -239,8 +243,8 @@ The file is relative to the contract workspace. `update: false` allows reading
 entries while rejecting changes; `true` enables updates and automatic checks.
 Contracts that omit this section have no playbook.
 
-The shared Node host can stall on a runaway cell. Recovery may reset every sandbox
-in that host. The backend state is a saved namespace, not a complete process clone;
+A runaway sandbox cell stops only its own kernel (see Execution continuity below).
+The backend state is a saved namespace, not a complete process clone;
 external effects are not rolled back or replayed by variable restoration.
 
 ## Editor and external agents
@@ -903,13 +907,15 @@ failures report the affected session and file instead of silently dropping recor
 
 Execution processes inherit a small set of operating-system environment variables.
 Host API-key and control variables are excluded from local kernels and shell jobs.
-Approved commands and background jobs use an isolated `/workspace` mount by
-default. Install Bubblewrap on Linux or in the default WSL distribution on Windows.
+Commands and background jobs follow the sandbox choice: on the host by default,
+in an isolated `/workspace` mount when the sandbox is on, unless `--shell-access`
+says otherwise. For the isolated mount, install Bubblewrap on Linux or in the
+default WSL distribution on Windows.
 Use Linux executables and paths relative to the workspace for these commands.
 `--shell-network` enables network access inside that workspace sandbox.
 `--shell-access host` grants commands your host filesystem permissions. Contracts
 can set `policy.shell_access` and `policy.shell_network`, and tool hosts accept the
-same shell options. Select `--kernel local` explicitly for host Python execution.
+same shell options.
 A missing Wasm runtime stops with setup instructions.
 
 Background job output is capped at 8 MiB on disk while the process output continues
